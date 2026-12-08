@@ -1,8 +1,12 @@
 import os
 import socket
+import sqlite3
+import tempfile
+from contextlib import closing
 
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 from renderers.theme import (
     apply_theme,
@@ -16,41 +20,50 @@ from renderers.theme import (
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
-from database.engine import connect
+from database.engine import SchemaError, connect, initialise
+from runtime_files import PublicationDurabilityError, private_directory, publish_file
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPORT_DIR = PROJECT_ROOT / "reports"
 MIB = 1024 ** 2
 HOSTNAME = socket.gethostname()
+SYSTEM_INTERVAL = timedelta(minutes=5)
+REPOSITORY_INTERVAL = timedelta(hours=1)
+REPORT_WINDOW = timedelta(hours=24)
 
 
-def load_data():
-    connection = connect()
-
-    cutoff = (
-        datetime.now(timezone.utc) - timedelta(hours=24)
-    ).isoformat(timespec="seconds")
-
-    try:
+def load_data(as_of, *, path=None, hostname=HOSTNAME):
+    if as_of.utcoffset() is None:
+        raise ValueError("Report reference time must include a time zone.")
+    as_of = as_of.astimezone(timezone.utc)
+    cutoff = (as_of - REPORT_WINDOW).isoformat(timespec="seconds")
+    upper = as_of.isoformat(timespec="seconds")
+    with closing(connect(path, read_only=True)) as connection, connection:
+        connection.execute("BEGIN")
         system = connection.execute("""
             SELECT *
             FROM system_metrics
-            WHERE hostname = ? AND timestamp >= ?
-            ORDER BY timestamp
-        """, (HOSTNAME, cutoff)).fetchall()
+            WHERE hostname = ? AND timestamp BETWEEN ? AND ?
+            ORDER BY timestamp, id
+        """, (hostname, cutoff, upper)).fetchall()
+        latest_repository = connection.execute("""
+            SELECT repository_id
+            FROM repository_metrics
+            WHERE hostname = ? AND timestamp BETWEEN ? AND ? AND repository_id IS NOT NULL
+            ORDER BY timestamp DESC, id DESC
+            LIMIT 1
+        """, (hostname, cutoff, upper)).fetchone()
+        repository_id = latest_repository["repository_id"] if latest_repository else None
 
         repository = connection.execute("""
             SELECT *
             FROM repository_metrics
-            WHERE hostname = ? AND timestamp >= ?
-            ORDER BY timestamp
-        """, (HOSTNAME, cutoff)).fetchall()
+            WHERE hostname = ? AND timestamp BETWEEN ? AND ? AND repository_id IS ?
+            ORDER BY timestamp, id
+        """, (hostname, cutoff, upper, repository_id)).fetchall()
 
         return system, repository
-
-    finally:
-        connection.close()
 
 
 def timestamps(rows):
@@ -58,6 +71,38 @@ def timestamps(rows):
         datetime.fromisoformat(row["timestamp"])
         for row in rows
     ]
+
+
+def gap_threshold(interval):
+    return interval * 1.5
+
+
+def chart_series(rows, column, interval, *, divisor=1):
+    times = []
+    values = []
+    previous = None
+    for timestamp, row in zip(timestamps(rows), rows):
+        if previous is not None and timestamp - previous > gap_threshold(interval):
+            times.append(previous)
+            values.append(float("nan"))
+        value = row[column]
+        times.append(timestamp)
+        values.append(float("nan") if value is None else value / divisor)
+        previous = timestamp
+    return times, values
+
+
+def coverage(rows, label, interval, as_of):
+    if not rows:
+        return f"{label}  |  No samples in the last 24 hours"
+    times = timestamps(rows)
+    age = as_of - times[-1]
+    state = "stale" if age > gap_threshold(interval) else "current"
+    gaps = sum(right - left > gap_threshold(interval) for left, right in zip(times, times[1:]))
+    return (
+        f"{label}  |  {len(rows)} samples  |  {times[0]:%d %b %H:%M} to {times[-1]:%d %b %H:%M} UTC"
+        f"  |  Last seen {int(age.total_seconds() // 60)} min ago ({state})  |  Gaps: {gaps}"
+    )
 
 
 def prepare_axis(ax, title, ylabel):
@@ -72,7 +117,7 @@ def prepare_axis(ax, title, ylabel):
 
     ax.xaxis.set_major_formatter(
         mdates.DateFormatter(
-            "%H:%M", tz=timezone.utc
+            "%d %H:%M", tz=timezone.utc
         )
     )
 
@@ -101,8 +146,7 @@ def metric_chart(ax, rows, column, title, colour):
         empty_panel(ax)
         return
 
-    times = timestamps(rows)
-    values = [row[column] for row in rows]
+    times, values = chart_series(rows, column, SYSTEM_INTERVAL)
 
     ax.plot(
         times, values,
@@ -117,36 +161,30 @@ def metric_chart(ax, rows, column, title, colour):
         alpha=0.12
     )
 
-    ax.set_title(
-        f"{title}  |  Latest: {values[-1]:.1f}%",
-        loc="left",
-        pad=14
-    )
+    latest = rows[-1][column]
+    label = f"{latest:.1f}%" if latest is not None else "Unavailable"
+    ax.set_title(f"{title}  |  Latest: {label}", loc="left", pad=14)
 
 
 def repository_chart(ax, rows):
-    prepare_axis(ax, "Repository Growth", "MiB")
+    prepare_axis(ax, "Repository Size", "MiB")
 
     if not rows:
         empty_panel(ax)
         return
 
-    times = timestamps(rows)
-
     ax.plot(
-        times,
-        [r["logical_bytes"] / MIB for r in rows],
+        *chart_series(rows, "logical_bytes", REPOSITORY_INTERVAL, divisor=MIB),
         color=ORANGE,
         marker="o",
-        label="Logical data"
+        label="Aggregate restore size"
     )
 
     ax.plot(
-        times,
-        [r["stored_bytes"] / MIB for r in rows],
+        *chart_series(rows, "stored_bytes", REPOSITORY_INTERVAL, divisor=MIB),
         color=GREEN,
         marker="o",
-        label="Stored blob data"
+        label="Referenced blob bytes"
     )
 
     ax.set_ylim(bottom=0)
@@ -165,19 +203,21 @@ def efficiency_chart(ax, rows):
         return
 
     ax.plot(
-        timestamps(rows),
-        [r["overall_saving"] for r in rows],
+        *chart_series(rows, "overall_saving", REPOSITORY_INTERVAL),
         color=ORANGE,
         marker="o",
-        label="Overall reduction"
+        label="Blob saving vs restore size" + (
+            " (unavailable)" if all(row["overall_saving"] is None for row in rows) else ""
+        )
     )
 
     ax.plot(
-        timestamps(rows),
-        [r["compression_saving"] for r in rows],
+        *chart_series(rows, "compression_saving", REPOSITORY_INTERVAL),
         color=BLUE,
         marker="o",
-        label="Compression alone"
+        label="Restic compression saving" + (
+            " (unavailable)" if all(row["compression_saving"] is None for row in rows) else ""
+        )
     )
 
     ax.legend(loc="best")
@@ -193,13 +233,12 @@ def snapshot_chart(ax, rows):
     times = timestamps(rows)
 
     for column, colour, label in [
-        ("development_count", ORANGE, "Development"),
-        ("configuration_count", BLUE, "Configuration"),
+        ("development_count", ORANGE, "Local development"),
+        ("configuration_count", BLUE, "Local configuration"),
         ("other_count", YELLOW, "Other")
     ]:
         ax.step(
-            times,
-            [r[column] for r in rows],
+            *chart_series(rows, column, REPOSITORY_INTERVAL),
             where="post",
             color=colour,
             label=label
@@ -216,23 +255,7 @@ def snapshot_chart(ax, rows):
     ax.legend(loc="best")
 
 
-def main():
-    os.umask(0o077)
-
-    apply_theme()
-
-    REPORT_DIR.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    system, repository = load_data()
-
-    fig, axes = plt.subplots(
-        3, 2,
-        figsize=(16, 13)
-    )
-
+def draw_dashboard(fig, axes, system, repository, now):
     metric_chart(
         axes[0, 0], system,
         "cpu_percent",
@@ -263,7 +286,8 @@ def main():
         axes[2, 1], repository
     )
 
-    now = datetime.now(timezone.utc)
+    for ax in axes.flat:
+        ax.set_xlim(now - REPORT_WINDOW, now)
 
     fig.text(
         0.06, 0.965,
@@ -295,14 +319,15 @@ def main():
         color=MUTED
     )
 
-    fig.text(
-        0.06, 0.025,
-        f"System samples: {len(system)}   |   "
-        f"Repository samples: {len(repository)}   |   "
-        "Last 24 hours",
-        fontsize=10,
-        color=MUTED
-    )
+    repository_label = "Repository"
+    if repository:
+        repository_id = repository[-1]["repository_id"]
+        if repository_id is None:
+            repository_label = "Repository (legacy, source and classification unverified)"
+        else:
+            repository_label = f"Repository {repository_id[:12]}"
+    fig.text(0.06, 0.043, coverage(system, "System", SYSTEM_INTERVAL, now), fontsize=10, color=MUTED)
+    fig.text(0.06, 0.025, coverage(repository, repository_label, REPOSITORY_INTERVAL, now), fontsize=10, color=MUTED)
 
     fig.text(
         0.94, 0.025,
@@ -313,28 +338,55 @@ def main():
     )
 
     fig.tight_layout(
-        rect=[0.04, 0.05, 0.96, 0.90],
+        rect=[0.04, 0.07, 0.96, 0.90],
         h_pad=3.0,
         w_pad=3.0
     )
 
-    output = REPORT_DIR / (
-        f"observatory-{now:%Y-%m-%d_%H-%M-%S}.png"
-    )
+def save_dashboard(fig, directory, now):
+    output = directory / f"observatory-{now:%Y-%m-%d_%H-%M-%S}-{uuid4().hex}.png"
+    fd, filename = tempfile.mkstemp(prefix=".observatory-", suffix=".tmp", dir=directory)
+    temporary = Path(filename)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            fig.savefig(stream, format="png")
+        publish_file(temporary, output)
+        return output
+    finally:
+        temporary.unlink(missing_ok=True)
 
-    fig.savefig(output)
-    plt.close(fig)
 
-    print("=" * 48)
-    print("Vox Observatory | Graph Engine")
-    print("=" * 48)
-    print(f"System samples:     {len(system)}")
-    print(f"Repository samples: {len(repository)}")
+def render_dashboard(*, as_of=None, path=None, directory=None):
+    now = as_of or datetime.now(timezone.utc)
+    if now.utcoffset() is None:
+        raise ValueError("Report reference time must include a time zone.")
+    now = now.astimezone(timezone.utc).replace(microsecond=0)
+    directory = Path(directory or os.environ.get("VOX_OBSERVATORY_REPORTS") or REPORT_DIR).expanduser().absolute()
+    private_directory(directory, create=True)
+    initialise(path)
+    system, repository = load_data(now, path=path)
+    apply_theme()
+    fig, axes = plt.subplots(3, 2, figsize=(16, 13))
+    try:
+        draw_dashboard(fig, axes, system, repository, now)
+        return save_dashboard(fig, directory, now)
+    finally:
+        plt.close(fig)
+
+
+def main():
+    try:
+        output = render_dashboard()
+    except (SchemaError, PublicationDurabilityError) as error:
+        print(f"status=failed reason={error}")
+        return 1
+    except (OSError, sqlite3.Error):
+        print("status=failed reason=Report database or output directory unavailable.")
+        return 1
     print(f"Report: {output}")
-    print(f"Size: {output.stat().st_size / 1024:.2f} KiB")
-    print("Rendering completed successfully.")
-    print("=" * 48)
+    print("status=success")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

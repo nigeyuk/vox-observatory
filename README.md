@@ -12,13 +12,12 @@ intelligence across development and production environments.
 
 ## Current capabilities
 
-- Automated system metrics collection.
+- Manually runnable system metrics collection.
 - CPU, memory, disk and network statistics.
 - Restic repository statistics.
 - Historical SQLite storage.
 - Transaction-consistent database backups.
 - Headless graphical report generation.
-- Integration with external infrastructure notifications.
 
 ## Technology
 
@@ -26,8 +25,6 @@ intelligence across development and production environments.
 - SQLite
 - psutil
 - Matplotlib
-- Jinja2
-- systemd
 
 ## Design principles
 
@@ -43,11 +40,16 @@ intelligence across development and production environments.
 
 Version: 0.1.0-dev
 
-The initial metrics collection and graphical rendering
-components are operational in the development environment.
+The checkout contains local collector, backup and reporting
+entry points. Scheduling and notification delivery depend on
+external configuration and require deployment evidence.
+Advanced analytics, multi-server monitoring and the live
+dashboard remain planned.
 
-Automated report delivery, advanced analytics, multi-server
-monitoring and the live dashboard remain under development.
+See [deployment and tests](docs/DEPLOYMENT.md), the
+[baseline audit](docs/BASELINE-AUDIT.md) and the
+[remediation plan](docs/REMEDIATION-PLAN.md) and
+[report](docs/REMEDIATION-REPORT.md).
 
 ## Ecosystem
 

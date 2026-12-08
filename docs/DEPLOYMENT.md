@@ -1,8 +1,13 @@
 # Deployment
 
-## Current environment
+## Supported baseline
 
-Ubuntu development VM.
+The Module 00 compatibility target is Linux amd64 on Ubuntu
+26.04.1 LTS, CPython 3.14.4, Python's linked SQLite 3.46.1, and
+Restic 0.18.1. These are the versions observed in the existing
+development environment. Other OS and tool versions are outside
+the verified matrix. Record exact versions and architecture for
+each deployment and evidence run.
 
 Application directory:
 
@@ -14,9 +19,27 @@ Create an isolated virtual environment:
 
     python3 -m venv .venv
 
-Install the recorded dependencies:
+After approval, install the exact pins in `requirements.txt`
+from the maintainer-approved Python package index or wheelhouse:
 
     .venv/bin/python -m pip install -r requirements.txt
+    .venv/bin/python -m pip check
+
+Record the index or wheelhouse, platform, resolved artifact
+hashes and toolchain provenance in approved deployment evidence.
+Compare hashes to a trusted artifact manifest before deployment.
+The pins describe the existing environment. A clean install and
+a hash-verified artifact manifest remain to be demonstrated.
+
+## Automated tests
+
+From the checkout, with the existing virtual environment:
+
+    .venv/bin/python -B -m unittest discover -s tests -v
+
+Tests use the standard library runner, synthetic inputs and
+temporary state. No live service, credentials or repository is
+required.
 
 ## Manual collection
 
@@ -29,37 +52,121 @@ backup environment to be loaded first.
 
     .venv/bin/python -m collectors.repository_metrics
 
+## Private runtime paths and migration
+
+The legacy database default is `database/observatory.sqlite3`.
+Prefer `VOX_OBSERVATORY_DATABASE` with an absolute path in the
+service user's private state directory outside the checkout.
+Existing database and sidecar files must be private regular files
+owned by the execution user. Existing runtime directories must be
+owned by that user and protected from group or world writes. Keep
+their parent paths within a trusted directory tree. Existing
+permissions are left for the operator to review.
+
+For a fresh, non-production path, bootstrap both tables:
+
+    .venv/bin/python -m database.engine --database /path/to/isolated/new.sqlite3
+
+For a preserved, isolated legacy copy, run and verify the explicit
+migration:
+
+    .venv/bin/python -m database.engine --migrate --database /path/to/isolated/copy.sqlite3
+
+Capture an integrity-checked pre-migration copy and record row
+counts, timestamp bounds and hashes or equivalent row comparisons.
+Run the same checks after migration before starting the new
+collectors. For a live migration, first obtain separate approval
+and follow the quiescence and rollback steps in [Recovery](RECOVERY.md).
+Ordinary collector startup refuses legacy schemas.
+
+Schema version 1 preserves the existing rows, IDs and duplicate
+observations. Legacy repository identity is unknown and stays
+NULL. New samples use the UTC second and hostname as their
+identity, plus repository ID for repository observations. The
+first committed row wins for that identity. Older code must not
+write into the migrated database after a rollback.
+
 ## Graphical rendering
 
     .venv/bin/python -m renderers.dashboard
 
-Reports are generated in the reports directory.
+Reports default to the checkout's `reports/` directory. Set
+`VOX_OBSERVATORY_REPORTS` to a protected output directory and
+`MPLCONFIGDIR` to a writable private cache directory for the
+service. Reports carry a timestamp and a unique suffix. Consumers
+should match `observatory-*.png` and ignore temporary files.
+The dashboard counts gaps over 1.5 times the expected interval
+and uses that threshold for freshness. It displays the latest
+identified repository within the report window without combining
+its series with other repositories or unidentified legacy rows.
+If only legacy observations exist they are marked accordingly.
 
-## Current systemd services
+## External systemd contract
 
 - vox-observatory-collect.service
 - vox-observatory-collect.timer
 - vox-observatory-repository.service
 - vox-observatory-repository.timer
 
-System metrics are collected every five minutes.
+The intended cadence is five minutes for system metrics and
+hourly at minute 20 for repository metrics. Deployment owns the
+service account, working directory, absolute interpreter path,
+credential source, private umask, service timeout and journal
+handling. Check the installed units against this contract on an
+isolated instance. Unit names and cadence alone are not execution
+evidence.
 
-Repository metrics are collected hourly at minute 20.
+Collectors emit `status=success` (exit 0), `status=skipped`
+(exit 75), or `status=failed` (exit 1). Treat a skip as a missing
+observation even if a launcher accepts exit 75. Journal
+monitoring should track both failure and freshness. No automatic
+timer changes are made by the application.
 
 ## External dependencies
 
-- Restic backup infrastructure.
-- Shared backup lock.
-- Infrastructure notification engine.
-- Local systemd user service configuration.
+- Restic settings and credentials are supplied by the external
+  launcher. Keep them out of unit arguments, Git and logs.
+- Cooperating local repository writers must use the same lock
+  inode and locking protocol. Never unlink or rotate an active
+  lock file. A local lock does not coordinate other hosts.
+- The collector defaults to `/usr/bin/restic` and
+  `~/backup-infrastructure/backup.lock`. Use
+  `VOX_OBSERVATORY_RESTIC` for an absolute executable path and
+  `VOX_OBSERVATORY_REPOSITORY_LOCK` for a launcher-approved lock.
+  Both scans use explicit full snapshot IDs and compare result
+  counts. A deleted snapshot can fail a run. A newly added
+  snapshot is outside the selected set until the next run.
+- The backup workflow must include only the published Observatory
+  recovery copy and exclude the live database and sidecars.
+- The notification engine owns delivery credentials, recipients
+  and retries. The checkout has no Gmail or Discord delivery code.
 
-## Outstanding deployment work
+## Evidence required from the maintainer
 
-- Version-controlled systemd templates.
-- Configurable installation paths.
-- Installation validation.
-- Dependency provenance review.
-- Reproducible deployment testing.
+- Sanitized service and timer definitions, effective schedule and
+  service identity, plus successful, skipped and failed run evidence.
+- Redacted backup inclusion/exclusion configuration and sequencing,
+  shared lock path and participants, repository format and Restic version.
+- Sanitized notification trigger and success/failure contract if
+  notification claims are to be verified.
+- Approved artifact provenance and a clean installation record.
+- An isolated Restic restore transcript with snapshot and integrity
+  evidence and evidence of resumed collection and reporting.
 
-This document records the current deployment.
-It is not yet a complete installation procedure.
+Keep historical changelog verification claims as historical
+records. They do not replace the evidence above.
+
+## Measurement contracts
+
+| Data | Source, scope and units |
+|---|---|
+| CPU, load and uptime | psutil one-second CPU utilisation in percent, logical CPU count, OS 1/5/15-minute load averages and Linux boot-clock seconds. CPU count or uptime can be unavailable. Boot time is epoch seconds. |
+| Memory, disk and network | psutil bytes and percentage gauges. Disk refers to `/`, with percentage based on user-available capacity. Network totals are cumulative system-wide bytes and can be unavailable or reset. They are not throughput. |
+| Repository sizes | Restic restore-size across the selected snapshots and raw referenced blob bytes. Neither value is backend disk occupancy. Calculated saving is `1 − blob bytes / restore bytes` as a percentage. Zero denominators produce unavailable ratios. Compression metrics are separate and can be unavailable, notably on repository format v1. |
+| Repository identity and categories | Repository ID and format come from Restic config. Development and configuration count exclusive local-host tags. Other includes remote, untagged and dual-tagged snapshots. The dual-tagged local subset is also recorded. File count follows Restic restore-entry semantics. |
+
+Collection timestamps are UTC to the second. The Restic subprocess
+sequence shares a 300-second deadline and a 10,000-snapshot argument
+limit. Lock and database coordination can add time around that work.
+The collector rejects over-limit sets rather than summing independently
+deduplicated subsets.

@@ -88,3 +88,41 @@ Avoid duplicating authentication and notification logic.
 - Database schema migration strategy.
 - Statistical forecasting methodology.
 - Project licensing.
+
+## OBS-ADR-009 Explicit baseline migration
+
+Bootstrap both metrics tables centrally and use SQLite
+`user_version` for schema compatibility. Normal startup may
+bootstrap an empty database. Existing baseline tables require a
+path-explicit migration. Run the known table changes in one
+transaction, retaining row IDs, stored values and ID sequences.
+Keep legacy observations outside the new uniqueness indexes so
+their duplicates remain historical evidence. For new observations,
+the first successful write wins for a host and UTC second, scoped
+to the repository ID for repository measurements.
+
+This preserves historical evidence and keeps startup from silently
+migrating an operational database.
+
+## OBS-ADR-010 Restic measurement scope
+
+Use the Restic config UUID, an explicit set of full snapshot IDs,
+and the same set for both statistics calls. Record dual-tagged
+local snapshots under Other and count that subset separately.
+Serialize with cooperating local writers on the deployed lock and
+distinguish contention from a stored observation.
+
+This prevents same-count snapshot drift from silently substituting
+a different selection. Local locking does not confer a cross-host
+transaction.
+
+## OBS-ADR-011 Runtime publication
+
+Publish backup and report files using a same-directory staging file,
+file sync, atomic rename, and directory sync. Keep the backup
+destination stable under a dedicated publisher lock and give each
+PNG a unique name. Use one SQLite read transaction for a fixed UTC
+report window.
+
+This makes visible output complete at publication and separates
+durability, freshness and external capture from successful encoding.

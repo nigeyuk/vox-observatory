@@ -42,25 +42,31 @@ headless Agg backend and a shared graphical theme.
 
 ### Notifications
 
-Integrate with the external infrastructure notification
-engine for Gmail and Discord delivery.
+Gmail and Discord delivery are the responsibility of an
+external notification engine. This checkout has no notification
+implementation.
 
 ### Scheduling
 
-Systemd user services and timers execute collectors
-independently of interactive terminal sessions.
+The documented deployment uses external systemd user units.
+Collector scheduling and its outcomes require evidence from
+that deployment.
 
 ## Data flow
 
-Collectors -> Database -> Analytics -> Renderers
-                                      -> Notifications
+```text
+Collectors -> SQLite -> PNG renderer
+                   `-> SQLite backup utility -> recovery copy
+```
+
+Analytics and notification delivery are planned or external.
 
 ## Backup protection
 
-The SQLite online backup API produces a consistent
-recovery copy before the development backup executes.
-
-The live database is excluded from ordinary file backups.
+The SQLite online backup API produces an integrity-checked
+recovery copy. The external backup workflow is responsible for
+sequencing its publication before Restic capture and excluding
+the live database and sidecars. [Recovery](RECOVERY.md)
 
 ## Architectural boundaries
 
