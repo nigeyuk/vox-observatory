@@ -58,3 +58,47 @@ Every change review must describe:
 - Known limitations.
 - Security implications.
 - Outstanding work.
+
+## Mandatory Operational Isolation
+
+Established: 2026-12-08
+
+The authorised development workspace is `/home/nigel/projects/vox-observatory`.
+
+The operational Observatory installation and all infrastructure outside the authorised development workspace are strictly off-limits for modification.
+
+Protected resources include:
+
+- `/home/nigel/vox-observatory`
+- `/home/nigel/backup-infrastructure`
+- `/home/nigel/.config/systemd`
+- `/home/nigel/.config/restic`
+- `/home/nigel/.config/vox-notifications`
+- `/home/nigel/.ssh`
+- `/etc`
+- `/usr/local/sbin`
+
+Agents must never:
+
+- Modify operational source code or runtime databases.
+- Modify backup or notification infrastructure.
+- Start, stop, restart or reconfigure infrastructure services.
+- Access credentials or private keys.
+- Request elevated permissions or bypass sandbox restrictions.
+- Deploy application updates.
+- Commit or push changes without explicit maintainer approval.
+
+All development tests must use isolated temporary data, databases and test fixtures.
+
+All operational migrations, installations, deployments and rollbacks must be performed by the maintainer following independent review and explicit approval.
+
+A successful regression test suite does not constitute operational deployment approval.
+
+Required execution policy:
+
+- Sandbox: workspace-write
+- Approval policy: never
+- Network access: disabled
+- Additional writable roots: none
+
+Any suspected violation must result in an immediate halt and a report to the maintainer.
