@@ -1,5 +1,70 @@
 # Disaster recovery
 
+## Managed import, migration and rollback
+
+These commands require separate deployment authorization. Rehearse
+with disposable copies first. Use the managed root and full commit
+SHA described in [Deployment](DEPLOYMENT.md).
+
+1. Stage the target release and verify its prerequisites. For an
+   existing external installation, shut down direct writers and
+   readers before importing, and keep them quiescent through
+   activation. The deployment lock only covers the managed launcher.
+   Use an owned, private SQLite source or an integrity-checked copy.
+2. For first import, provide an absolute source path. With an
+   existing managed installation omit `--source-database` to use
+   the active generation.
+
+   ```sh
+   scripts/migrate.sh --root "$VOX_MANAGED" --release "$VOX_RELEASE" \
+     --source-database "$VOX_IMPORT_DB" --quiesced
+   ```
+
+   The tool uses SQLite's online backup API and retains the
+   integrity-checked backup in `backups/`. It migrates a separate
+   candidate in `state/` and compares all retained metric rows and
+   ID sequences. It leaves the source and active selection in place.
+   The printed `migration_candidate` is the ID to use at activation.
+3. With direct writers still quiescent, activate the candidate.
+
+   ```sh
+   scripts/deploy.sh --root "$VOX_MANAGED" --release "$VOX_RELEASE" \
+     --migration "$VOX_CANDIDATE" --quiesced
+   scripts/verify.sh --root "$VOX_MANAGED" --structure-only
+   ```
+
+   Activation checks the candidate, retained backup, source history
+   and previous active selection again. If the source advanced,
+   prepare a new candidate with that history. Do not edit
+   `active.json` or move individual WAL/SHM files. After approved
+   service startup, verify collection and report generation. The
+   source, previous database generation and backup are retained.
+4. For a code-only rollback, select the pinned earlier staged
+   commit. Its interpreter and database schema must match.
+
+   ```sh
+   scripts/rollback.sh --root "$VOX_MANAGED" --release "$VOX_PREVIOUS_RELEASE"
+   scripts/verify.sh --root "$VOX_MANAGED" --structure-only
+   ```
+
+   Compatible rollback keeps the current database, including samples
+   written after deployment. Incompatible rollback fails and leaves
+   the active selection in place. For an approved schema rollback,
+   first preserve the current generation and its post-migration
+   history. Rehearse the earlier compatible code and recovery copy
+   in a separate environment, then follow the restore and rollback
+   procedure below. Reconciliation of newer data requires a separate
+   decision. The utility does not automatically downgrade or restore
+   a pre-migration database over current history.
+
+If a command is interrupted, inspect the active selection with
+`verify.sh --structure-only`. A failure before activation leaves
+the previous selection in effect. A sync error after atomic
+replacement means the new selection can be visible and crash
+durability is uncertain. Keep all artifacts and verify the selected
+pair before resuming jobs. A failed bootstrap can leave an inactive
+database generation, which blocks another fresh activation.
+
 Observatory publishes an integrity-checked SQLite recovery copy using the
 online backup API. The source is opened read-only. The backup includes
 committed WAL data. The staged copy is converted to standalone

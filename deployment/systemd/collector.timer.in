@@ -1,0 +1,11 @@
+[Unit]
+Description=Vox Observatory @DESCRIPTION@ schedule
+
+[Timer]
+OnCalendar=@CALENDAR@ UTC
+AccuracySec=1s
+Persistent=true
+Unit=@UNIT@.service
+
+[Install]
+WantedBy=timers.target

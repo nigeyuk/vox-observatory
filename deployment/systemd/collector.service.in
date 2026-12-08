@@ -1,0 +1,11 @@
+[Unit]
+Description=Vox Observatory @DESCRIPTION@
+
+[Service]
+Type=oneshot
+WorkingDirectory=@ROOT@
+ExecStart=@PYTHON@ -B -E -s @ROOT@/deployment.py run --root @ROOT@ @JOB@
+@ENVIRONMENT@UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=@TIMEOUT@
+SuccessExitStatus=75

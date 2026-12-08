@@ -1,5 +1,125 @@
 # Deployment
 
+## Managed release workflow
+
+The [deployment plan](DEPLOYMENT-PLAN.md) and
+[engineering report](DEPLOYMENT-ENGINEERING-REPORT.md) cover this workflow.
+The utilities below are for approved deployments. Run them as the
+intended service user from a reviewed local checkout. Use a new
+managed root outside the checkout, operational installation and
+external backup tree.
+
+### Installation and prerequisites
+
+Prepare an approved virtual environment for each release separately.
+Keep it at a stable absolute path for as long as the release can be
+selected. The deployment utilities check the exact pins and run
+`pip check`. They do not install or fetch packages, and the package
+artifact provenance remains the operator's responsibility.
+
+In the examples, `VOX_MANAGED`, `VOX_SOURCE` and
+`VOX_RELEASE_PYTHON` are absolute paths to the new installation,
+local Git checkout and approved interpreter. `VOX_RELEASE` is the
+full lowercase Git commit SHA. `VOX_SHARED_LOCK` and
+`VOX_RESTIC_ENV` are the approved external lock and environment-file
+paths. Set them in the operator's shell before running the commands.
+Paths inserted into systemd units use simple absolute path
+components without spaces, shell metacharacters or symlinks in the
+managed root. Keep the parent directory tree trusted.
+
+```sh
+scripts/install.sh --root "$VOX_MANAGED" --manager-python /usr/bin/python3 \
+  --repository-lock "$VOX_SHARED_LOCK" --restic-environment "$VOX_RESTIC_ENV"
+scripts/preflight.sh --root "$VOX_MANAGED"
+scripts/deploy.sh --root "$VOX_MANAGED" --source "$VOX_SOURCE" \
+  --release "$VOX_RELEASE" --python "$VOX_RELEASE_PYTHON" --stage-only
+scripts/preflight.sh --root "$VOX_MANAGED" --release "$VOX_RELEASE"
+```
+
+The installer creates owned directories at mode `0700` and private
+files at mode `0600`. Running it again with the same settings checks
+the existing artifacts. A conflicting or incomplete installation is
+preserved for inspection. Use a separate fresh root after determining
+the cause of an interrupted install.
+
+| Managed path | Purpose |
+|---|---|
+| `releases/<commit>/` | Verified runtime source and interpreter binding. Git metadata, untracked files and runtime data stay outside the artifact. |
+| `state/` | SQLite database generations and their transient sidecars. |
+| `backups/` | Recovery copies, pre-migration backups and migration attestations. |
+| `reports/`, `cache/` | Published reports and Matplotlib cache. |
+| `units/` | Reproducible systemd user-unit bundle. |
+| `active.json`, `deployment.lock` | Release/database selection and shared/exclusive coordination. |
+
+The local source must contain a complete commit and the declared
+runtime files. Branch names, tags, abbreviated hashes, missing
+objects, symlinks in the runtime archive and incompatible virtual
+environments fail staging. Preflight checks Linux x86_64, CPython,
+linked SQLite, Restic's version, owned paths and installation
+artifacts. A selected release also checks its own interpreter and
+pins. Preflight does not connect to Restic or open the environment
+file.
+
+### Activate a release
+
+For an intentionally empty installation:
+
+```sh
+scripts/deploy.sh --root "$VOX_MANAGED" --release "$VOX_RELEASE" --fresh
+```
+
+To retain existing history on first activation, use the import
+procedure in [Recovery](RECOVERY.md). For an existing managed
+installation, stage the new version, then run `deploy.sh` with
+`--root` and `--release`. A compatible release reuses the exact
+database generation. Schema changes require the separate migration
+workflow. The tools use one nonblocking lock for staged changes,
+migration, activation and rollback. Each managed job holds a shared
+lock through application exit. If a command exits 75, let the holder
+finish and retry. Keep direct users of the database quiescent during
+migration and activation.
+
+### Systemd user-unit installation and verification
+
+The installer renders two services and two timers from
+[tracked templates](../deployment/systemd/). The timers preserve
+the five-minute system cadence and hourly repository collection at
+minute 20, using UTC. The managed launcher binds the selected
+database, reports and cache before executing the application. The
+repository service requires the separately provisioned environment
+file and an existing regular shared lock. Keep deployment Python and
+loader variables out of that file. It should contain only the
+operator-approved Restic and backend settings. The installer never
+creates or reads it.
+
+After separate authorization, an operator can place the four files
+from `units/` into the intended account's systemd user-unit
+directory. Verify that none of the destination names or drop-ins
+belong to an existing deployment before copying or linking. With
+the normal XDG directory layout, the destination is
+`~/.config/systemd/user/`. Compare the installed files byte-for-byte
+with the generated bundle. Run an offline unit check, then reload
+and enable the two timers with the user manager if authorized.
+Confirm effective unit content, next run times and journal outcomes.
+Placement, manager reload and timer activation are outside these
+utilities.
+
+```sh
+scripts/verify.sh --root "$VOX_MANAGED" --structure-only
+scripts/verify.sh --root "$VOX_MANAGED"
+```
+
+The structural check verifies the deployed artifact, interpreter
+and SQLite integrity and schema. It labels health unverified. The
+full check uses one SQLite read transaction and reports system and
+repository sample freshness for the local hostname. Healthy results
+require observations from the activation second or later. Missing,
+stale and future-only data cannot produce a healthy result. The
+thresholds are 7.5 and 90 minutes respectively. This is a data health check.
+Timer enablement, journal events and Restic reachability need
+separate evidence. Exit 75 from a collector still represents a
+missing observation.
+
 ## Supported baseline
 
 The Module 00 compatibility target is Linux amd64 on Ubuntu
