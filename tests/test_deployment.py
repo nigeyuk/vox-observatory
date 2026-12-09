@@ -153,11 +153,8 @@ while not (directory / 'finish').exists() and time.monotonic() < deadline:
         self.assertEqual(len(bundle), 4)
         self.install()
         self.assertEqual(bundle, {file.name: file.read_bytes() for file in (self.root / "units").iterdir()})
-        self.assertIn(b"OnCalendar=*-*-* *:00/5:00 UTC", bundle["vox-observatory-collect.timer"])
-        self.assertIn(b"OnCalendar=*-*-* *:20:00 UTC", bundle["vox-observatory-repository.timer"])
         self.assertNotIn(b"EnvironmentFile=", bundle["vox-observatory-collect.service"])
         self.assertIn(os.fsencode(f"EnvironmentFile={self.restic_environment}"), bundle["vox-observatory-repository.service"])
-        self.assertIn(b"SuccessExitStatus=75", bundle["vox-observatory-repository.service"])
         for name, contents in bundle.items():
             unit = ConfigParser(interpolation=None)
             unit.read_string(contents.decode())
@@ -173,6 +170,32 @@ while not (directory / 'finish').exists() and time.monotonic() < deadline:
         self.restic.write_text('#!/bin/bash\nprintf "restic 0.18.1 fixture\\n"\n')
         (self.root / "state").chmod(0o777)
         self.assertIn("owned deployment directory", self.tool("preflight", expected=1).stderr)
+
+    def test_generated_collector_service_failure_policy_and_timeouts(self):
+        self.install()
+        for name, timeout in (("collect", "45"), ("repository", "960")):
+            with self.subTest(collector=name):
+                unit = ConfigParser(interpolation=None)
+                unit.read(self.root / "units" / f"vox-observatory-{name}.service")
+                self.assertEqual(unit["Unit"]["OnFailure"], "vox-notify-failure@%n.service")
+                service = unit["Service"]
+                self.assertEqual(service["Type"], "oneshot")
+                self.assertEqual(service["TimeoutStartSec"], timeout)
+                self.assertNotIn("SuccessExitStatus", service)
+                self.assertEqual(service["NoNewPrivileges"], "yes")
+                self.assertFalse(service["ExecStart"].startswith("-"))
+
+    def test_generated_collector_timer_schedules_and_persistence(self):
+        self.install()
+        schedules = (("collect", "*-*-* *:00/5:30 UTC"), ("repository", "*-*-* *:20:00 UTC"))
+        for name, calendar in schedules:
+            with self.subTest(collector=name):
+                unit = ConfigParser(interpolation=None)
+                unit.read(self.root / "units" / f"vox-observatory-{name}.timer")
+                timer = unit["Timer"]
+                self.assertEqual(timer["OnCalendar"], calendar)
+                self.assertTrue(timer.getboolean("Persistent"))
+                self.assertEqual(timer["AccuracySec"], "1s")
 
     def test_archive_uses_exact_commit_and_rejects_unsafe_artifacts(self):
         self.install()

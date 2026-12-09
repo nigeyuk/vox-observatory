@@ -1,5 +1,6 @@
 [Unit]
 Description=Vox Observatory @DESCRIPTION@
+OnFailure=vox-notify-failure@%n.service
 
 [Service]
 Type=oneshot
@@ -8,4 +9,3 @@ ExecStart=@PYTHON@ -B -E -s @ROOT@/deployment.py run --root @ROOT@ @JOB@
 @ENVIRONMENT@UMask=0077
 NoNewPrivileges=yes
 TimeoutStartSec=@TIMEOUT@
-SuccessExitStatus=75

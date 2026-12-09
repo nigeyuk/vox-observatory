@@ -82,15 +82,26 @@ migration and activation.
 ### Systemd user-unit installation and verification
 
 The installer renders two services and two timers from
-[tracked templates](../deployment/systemd/). The timers preserve
-the five-minute system cadence and hourly repository collection at
-minute 20, using UTC. The managed launcher binds the selected
-database, reports and cache before executing the application. The
-repository service requires the separately provisioned environment
-file and an existing regular shared lock. Keep deployment Python and
-loader variables out of that file. It should contain only the
-operator-approved Restic and backend settings. The installer never
-creates or reads it.
+[tracked templates](../deployment/systemd/). See the
+[external systemd contract](#external-systemd-contract) for the
+schedules, timeouts and failure handling. The managed launcher binds
+the selected database, reports and cache before executing the
+application. The repository service loads the separately provisioned
+environment file through `EnvironmentFile=` and requires an existing
+regular shared lock. Keep deployment Python and loader variables out
+of the file. It should contain only operator-approved Restic and
+backend settings. The installer never creates or reads it.
+
+Preliminary inspection reported five simple assignments without
+`export` prefixes, dollar syntax, backticks or backslashes. Before
+activation, the maintainer must verify that the existing Bash loader
+and systemd `EnvironmentFile=` provide equivalent values to the
+repository collector. Record the result without exposing credentials.
+
+On an isolated instance, verify that the existing notification
+template is available to the intended user manager and delivers a
+controlled test failure from each collector unit before managed
+activation.
 
 After separate authorization, an operator can place the four files
 from `units/` into the intended account's systemd user-unit
@@ -117,8 +128,7 @@ require observations from the activation second or later. Missing,
 stale and future-only data cannot produce a healthy result. The
 thresholds are 7.5 and 90 minutes respectively. This is a data health check.
 Timer enablement, journal events and Restic reachability need
-separate evidence. Exit 75 from a collector still represents a
-missing observation.
+separate evidence.
 
 ## Supported baseline
 
@@ -158,8 +168,8 @@ From the checkout, with the existing virtual environment:
     .venv/bin/python -B -m unittest discover -s tests -v
 
 Tests use the standard library runner, synthetic inputs and
-temporary state. No live service, credentials or repository is
-required.
+temporary state. Place deployment fixtures outside the checkout
+under test. No live service, credentials or repository is required.
 
 ## Manual collection
 
@@ -228,19 +238,23 @@ If only legacy observations exist they are marked accordingly.
 - vox-observatory-repository.service
 - vox-observatory-repository.timer
 
-The intended cadence is five minutes for system metrics and
-hourly at minute 20 for repository metrics. Deployment owns the
-service account, working directory, absolute interpreter path,
-credential source, private umask, service timeout and journal
-handling. Check the installed units against this contract on an
-isolated instance. Unit names and cadence alone are not execution
-evidence.
+The system timer uses `OnCalendar=*-*-* *:00/5:30 UTC`. The hourly
+repository timer uses `OnCalendar=*-*-* *:20:00 UTC`. Both use
+`Persistent=true` and `AccuracySec=1s`. The system service timeout
+is 45 seconds. The repository service timeout is 960 seconds,
+allowing up to 300 seconds for lock acquisition and 300 seconds for
+collection, with 360 seconds of headroom. Both services use
+`UMask=0077`, `NoNewPrivileges=yes` and
+`OnFailure=vox-notify-failure@%n.service`. Deployment owns the service
+account, working directory, interpreter path, credential source and
+journal handling.
 
 Collectors emit `status=success` (exit 0), `status=skipped`
-(exit 75), or `status=failed` (exit 1). Treat a skip as a missing
-observation even if a launcher accepts exit 75. Journal
-monitoring should track both failure and freshness. No automatic
-timer changes are made by the application.
+(exit 75), or `status=failed` (exit 1). Systemd treats exit 75 as
+a service failure and invokes the configured failure handler. A
+skip produces no new observation. Notification policy for temporary
+contention, duplicate observations, persistent skips and data
+freshness remains a separate design decision.
 
 ## External dependencies
 

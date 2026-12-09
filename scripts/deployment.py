@@ -161,8 +161,8 @@ def _unit_bundle(root, config):
     timer = (templates / "collector.timer.in").read_text()
     units = {}
     jobs = (
-        ("collect", "system", "system metrics", "*-*-* *:00/5:00", 45, ""),
-        ("repository", "repository", "repository metrics", "*-*-* *:20:00", 360,
+        ("collect", "system", "system metrics", "*-*-* *:00/5:30", 45, ""),
+        ("repository", "repository", "repository metrics", "*-*-* *:20:00", 960,
          f"EnvironmentFile={config['environment_file']}\n"),
     )
     for name, job, description, calendar, timeout, environment in jobs:
