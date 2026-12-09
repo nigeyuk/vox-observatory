@@ -17,6 +17,8 @@ from database.engine import SchemaError, initialise, store_sample
 LOCK_PATH = Path.home() / "backup-infrastructure" / "backup.lock"
 RESTIC_COMMAND = "/usr/bin/restic"
 COLLECTION_TIMEOUT = 300
+LOCK_TIMEOUT = 300
+LOCK_RETRY_INTERVAL = 1.0
 SNAPSHOT_LIMIT = 10_000
 RESTIC_ID = re.compile(r"[0-9a-f]{64}")
 
@@ -201,10 +203,21 @@ def main():
         with os.fdopen(fd, "rb") as lock:
             if not stat.S_ISREG(os.fstat(lock.fileno()).st_mode):
                 raise CollectionError("Repository lock path must be a regular file.")
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise RepositoryBusy("Local repository lock is held.") from None
+            deadline = time.monotonic() + LOCK_TIMEOUT
+
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    remaining = deadline - time.monotonic()
+
+                    if remaining <= 0:
+                        raise RepositoryBusy(
+                            "Local repository lock wait timed out."
+                        ) from None
+
+                    time.sleep(min(LOCK_RETRY_INTERVAL, remaining))
             initialise()
             metrics = collect()
             inserted = store(metrics)

@@ -112,7 +112,8 @@ class RepositoryCollectorTests(unittest.TestCase):
                 with patch.object(repo, "initialise") as initialise, patch.object(repo, "collect") as collect:
                     with lock_path.open("w") as held, redirect_stdout(StringIO()) as stdout:
                         fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                        self.assertEqual(repo.main(), 75)
+                        with patch.object(repo, "LOCK_TIMEOUT", 0.2):
+                            self.assertEqual(repo.main(), 75)
                     self.assertIn("status=skipped", stdout.getvalue())
                     initialise.assert_not_called()
                     collect.assert_not_called()
@@ -145,13 +146,63 @@ class RepositoryCollectorTests(unittest.TestCase):
             with lock.open("w") as held:
                 fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 result = subprocess.run(
-                    [sys.executable, "-B", "-m", "collectors.repository_metrics"],
-                    env=env, text=True, capture_output=True, timeout=10,
+                    [
+                        sys.executable,
+                        "-B",
+                        "-c",
+                        (
+                            "from collectors import repository_metrics as repo; "
+                            "repo.LOCK_TIMEOUT = 0.2; "
+                            "raise SystemExit(repo.main())"
+                        ),
+                    ],
+                    env=env,
+                    text=True,
+                    capture_output=True,
+                    timeout=10,
                 )
             self.assertEqual(result.returncode, 75)
             self.assertIn("status=skipped", result.stdout)
             self.assertFalse(database.exists())
 
+    def test_lock_acquired_after_temporary_contention(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lock_path = Path(directory) / "shared.lock"
+
+            with patch.dict(os.environ, {
+                "VOX_OBSERVATORY_REPOSITORY_LOCK": str(lock_path)
+            }):
+                with lock_path.open("w") as held:
+                    fcntl.flock(held, fcntl.LOCK_EX)
+
+                    def release_lock(_seconds):
+                        fcntl.flock(held, fcntl.LOCK_UN)
+
+                    with (
+                        patch.object(repo, "LOCK_TIMEOUT", 2),
+                        patch.object(
+                            repo.time, "sleep",
+                            side_effect=release_lock
+                        ) as retry,
+                        patch.object(repo, "initialise") as initialise,
+                        patch.object(
+                            repo, "collect", return_value={}
+                        ) as collect,
+                        patch.object(
+                            repo, "store", return_value=False
+                        ) as store,
+                        redirect_stdout(StringIO()) as stdout,
+                    ):
+                        self.assertEqual(repo.main(), 75)
+
+                    retry.assert_called_once()
+                    initialise.assert_called_once()
+                    collect.assert_called_once()
+                    store.assert_called_once_with({})
+                    self.assertIn(
+                        "Sample already recorded.",
+                        stdout.getvalue(),
+                    )
 
 class SystemCollectorTests(unittest.TestCase):
     def test_unavailable_measurements_and_monotonic_uptime(self):
