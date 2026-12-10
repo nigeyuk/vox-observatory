@@ -1,0 +1,6 @@
+# Phase 01C-A1 candidate. Bootstrap installer only.
+# Target: CPython 3.14.4 (GIL enabled), Linux x86_64, glibc >= 2.17.
+# Published PyPI hashes. Artifact verification and trial approval are pending.
+
+# https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl
+pip==26.3.1 --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb
