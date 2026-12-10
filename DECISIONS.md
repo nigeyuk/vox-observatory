@@ -80,6 +80,10 @@ Avoid duplicating authentication and notification logic.
 
 ## Open decisions
 
+The list below records the original open decisions. Later ADRs record the
+outcomes for migration and web technology. See [current project status](docs/PROJECT-STATUS.md)
+for decisions still pending.
+
 - Historical data retention.
 - Multi-server communication architecture.
 - Remote metrics authentication.
@@ -126,3 +130,126 @@ report window.
 
 This makes visible output complete at publication and separates
 durability, freshness and external capture from successful encoding.
+
+## OBS-ADR-012 Managed infrastructure releases
+
+**Status:** Implemented in the accepted engineering baseline. Operational
+cutover evidence is tracked separately.
+
+Install the managed controller and generated unit bundle into a private root
+separate from the development checkout and legacy installation. Stage only
+allowlisted runtime files from a full local Git commit. Each release binds an
+approved interpreter and records artifact digests and schema expectations.
+Keep state and recovery artifacts outside releases so code can be selected
+independently of the data it uses. [Deployment guide](docs/DEPLOYMENT.md)
+
+## OBS-ADR-013 Atomic release and database selection
+
+**Status:** Implemented in the accepted engineering baseline.
+
+Publish the release SHA, database generation and UTC activation timestamp in
+one `active.json` record. Sync a staged metadata file, replace the selection
+atomically, and sync the containing directory. Readers of the selection see a
+coherent pair. A directory-sync failure after replacement leaves crash
+durability unconfirmed. [Managed controller](scripts/deployment.py)
+
+## OBS-ADR-014 Independent code deployment and database migration
+
+**Status:** Implemented in the accepted engineering baseline.
+
+Reuse the active database for schema-compatible code deployment and rollback.
+Require explicit quiescence and a validated migration candidate to change the
+database generation. Retain the integrity-checked pre-migration copy and the
+prior generation. Recheck selection, source history, backup and candidate
+before activation. This preserves a separate recovery path for schema changes.
+[Recovery procedures](docs/RECOVERY.md#managed-import-migration-and-rollback)
+
+## OBS-ADR-015 Shared deployment locking
+
+**Status:** Implemented in the accepted engineering baseline.
+
+Managed jobs, preflight and verification use a shared nonblocking deployment
+lock. Mutating deployment commands use the exclusive lock. The managed
+launcher passes its lock through the application process. Direct legacy jobs
+and external launchers require separate quiescence. The deployment lock is
+independent of the Restic repository coordination lock and the recovery-copy
+publisher lock. [Managed controller](scripts/deployment.py)
+
+## OBS-ADR-016 Independent web platform
+
+**Status:** Approved direction. The query engine is implemented and accepted.
+
+Separate the Python query layer, the proposed API adapter, and the proposed
+frontend. The infrastructure collection and managed runtime stay independent
+of the web platform. This permits separate releases and keeps a web outage
+outside the collector and backup execution paths. [Phase 00 acceptance](docs/acceptance/WEB-PHASE-00.md)
+
+## OBS-ADR-017 Web frontend technology
+
+**Status:** React, TypeScript and Vite approved as the direction. Charting
+library acceptance is pending prototype evidence.
+
+Use React and TypeScript for typed, reusable dashboard components and Vite to
+build the static frontend. Evaluate Apache ECharts against representative
+history, accessibility and rendering costs before accepting it. Tailwind
+remains optional. [Phase 01A acceptance](docs/acceptance/WEB-PHASE-01A.md)
+
+## OBS-ADR-018 FastAPI adapter
+
+**Status:** Approved direction. Dependency investigation is complete and its
+proposal awaits review. API implementation requires separate authorisation.
+
+Use an explicit FastAPI application factory as a thin adapter over the
+independently testable Python query engine. Keep endpoint validation, public
+selectors, authentication and HTTP responses in the adapter. Exact versions
+and artifact approval remain part of Phase 01C-A. [Project status](docs/PROJECT-STATUS.md)
+
+## OBS-ADR-019 Read-only Python query engine
+
+**Status:** Implemented and accepted at `5c381226e0c81a74b0ecf915fb1aef864c058547`.
+
+Use the Python standard library and read-only SQLite connections. Preserve
+exact counters, nullable values, deterministic duplicate resolution, timestamp
+normalization, and observed-versus-derived metric definitions. Keep this layer
+independent of FastAPI and frontend libraries to verify it with synthetic
+fixtures. [Query engine guide](web/README.md)
+
+## OBS-ADR-020 Versioned REST contracts
+
+**Status:** Version 1 contract accepted. HTTP implementation is pending.
+
+Keep the OpenAPI contract and metric catalogue in the web workstream. Require
+strict request validation, stable units and typed known response fields. Allow
+backward-compatible response additions and new catalogue keys within v1.
+Incompatible changes require a new major API version. [OpenAPI v1](web/contracts/openapi-v1.yaml)
+
+## OBS-ADR-021 Synthetic web development data
+
+**Status:** Approved development boundary.
+
+Use only disposable synthetic fixtures in web development and tests. Keep
+operational databases and their copies outside that boundary. Actual data
+handoff, ingress and service identity require a separate operational review.
+[Security policy](SECURITY.md#web-platform-boundaries)
+
+## OBS-ADR-022 Independent web dependencies and deployment
+
+**Status:** Isolation and independent rollback are approved directions.
+Exact dependency versions, artifact provenance and ingress selection are pending.
+
+Use web-specific, reproducible dependency locks and environments independent
+of collector releases. Build and roll back web artifacts separately. Evaluate
+Uvicorn and Nginx for an operational deployment, subject to separate approval.
+Nginx is a proposal. [Web roadmap](docs/ROADMAP.md#web-platform-workstream)
+
+## OBS-ADR-023 Query resource limits
+
+**Status:** Implemented and accepted as provisional defaults for synthetic
+workloads. Operational capacity remains to be measured.
+
+Bound query time, admission, indexed candidate work, series points, gaps, and
+materialized result bytes. Keep the one-second deadline and two-reader ceiling
+per process, with one expensive history query admitted before it occupies a
+reader slot. Count candidate work across busy retries. The future HTTP adapter
+must cap its complete serialized response as a separate boundary.
+[Query limits](web/README.md#execution-and-response-limits)

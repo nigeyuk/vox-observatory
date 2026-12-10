@@ -11,6 +11,7 @@ architecture, dependencies, implementation and releases.
 - Never silently replace or overwrite existing files.
 - Preserve working implementations and historical evidence.
 - Report conflicts before proceeding.
+- Notify the maintainer before substantial file rewrites or replacements.
 - Prefer targeted modifications over unnecessary rewrites.
 
 ## Development boundaries
@@ -20,6 +21,10 @@ architecture, dependencies, implementation and releases.
 - Do not modify production infrastructure without approval.
 - Obtain approval before installing dependencies,
   performing privileged operations, committing or pushing.
+- Obtain explicit, task-specific approval before upgrading dependencies,
+  opening an HTTP listener, or changing networking, firewall or systemd
+  configuration. The operational isolation and sandbox requirements below
+  continue to apply.
 
 ## Metrics integrity
 
@@ -44,7 +49,11 @@ architecture, dependencies, implementation and releases.
 - Record architectural decisions and their rationale.
 - Record actual test commands, results and limitations.
 - Preserve failed tests and subsequent verification evidence.
+- Preserve historical engineering reports and their original results. Record
+  later findings and acceptance decisions in separate records.
 - Obtain independent review before module acceptance.
+- Keep infrastructure and web-platform acceptance gates separate. Require
+  independent source-code review before accepting an implementation phase.
 - Obtain explicit maintainer approval before advancing
   to subsequent development modules.
 
@@ -70,6 +79,7 @@ The operational Observatory installation and all infrastructure outside the auth
 Protected resources include:
 
 - `/home/nigel/vox-observatory`
+- `/home/nigel/vox-observatory-managed`
 - `/home/nigel/backup-infrastructure`
 - `/home/nigel/.config/systemd`
 - `/home/nigel/.config/restic`
@@ -89,6 +99,9 @@ Agents must never:
 - Commit or push changes without explicit maintainer approval.
 
 All development tests must use isolated temporary data, databases and test fixtures.
+Web development and testing must use synthetic fixtures exclusively.
+Agents must never access operational databases or use copies of operational
+data for web development or testing.
 
 All operational migrations, installations, deployments and rollbacks must be performed by the maintainer following independent review and explicit approval.
 

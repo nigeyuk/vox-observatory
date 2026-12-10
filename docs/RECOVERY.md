@@ -1,5 +1,21 @@
 # Disaster recovery
 
+## Available recovery evidence
+
+The [managed deployment acceptance record](acceptance/MANAGED-DEPLOYMENT.md)
+indexes the available evidence. Isolated infrastructure tests exercised
+verified SQLite backup publication with committed WAL data, import and
+migration with history preservation, failed migration recovery-copy
+retention, and compatible rollback. The [deployment engineering report](DEPLOYMENT-ENGINEERING-REPORT.md)
+records the original fixture results.
+
+An integrity-checked standalone copy establishes that the artifact passed
+SQLite checks. Operational disaster recovery also requires evidence that the
+external backup captured that copy, that an identified retained snapshot can
+be restored, and that collection and reporting resume on the rebuilt system.
+The available record does not include an operational restore transcript or a
+completed bare-metal rehearsal.
+
 ## Managed import, migration and rollback
 
 These commands require separate deployment authorization. Rehearse
@@ -69,7 +85,9 @@ Observatory publishes an integrity-checked SQLite recovery copy using the
 online backup API. The source is opened read-only. The backup includes
 committed WAL data. The staged copy is converted to standalone
 rollback-journal mode, verified, synced, and atomically installed in the
-destination directory. The default path is
+destination directory. The managed backup job selects
+`backups/observatory-backup.db` under the managed root. The standalone legacy
+default path is
 `~/backup-infrastructure/state/observatory/observatory-backup.db`.
 `VOX_OBSERVATORY_BACKUP` selects another file.
 
@@ -155,3 +173,17 @@ row checks. This synthetic rehearsal cannot establish that the
 authorized external backup includes the operational recovery copy.
 That verification remains outstanding, along with credential recovery
 and full service reconstruction.
+
+## Outstanding bare-metal rehearsal
+
+In a separately approved isolated rebuild, recover the service identity and
+approved configuration, wheelhouse or package provenance, staged release and
+interpreter, external integration settings, and database from an identified
+retained snapshot. Restore credentials through the maintainer's approved
+procedure and keep their values out of evidence. Verify integrity, schema,
+history, effective units and schedule, then demonstrate resumed collection,
+reporting, recovery-copy publication and external notification behavior.
+
+Record the release, snapshot reference, observed recovery time, newest
+recovered observation and any data gap. Preserve the rehearsal transcript
+and rollback evidence for independent review. This remains outstanding.

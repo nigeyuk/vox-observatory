@@ -16,6 +16,13 @@ dist/
 .coverage
 htmlcov/
 
+# Web frontend dependencies and generated output
+/web/frontend/node_modules/
+/web/frontend/.vite/
+/web/frontend/**/*.tsbuildinfo
+/web/frontend/coverage/
+/web/frontend/dist/
+
 # Runtime databases
 *.sqlite
 *.sqlite3

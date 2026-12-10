@@ -1,5 +1,24 @@
 # Deployment
 
+## Installation and evidence status
+
+| Location | Role |
+|---|---|
+| `/home/nigel/projects/vox-observatory` | Development checkout and disposable test tooling. |
+| `/home/nigel/vox-observatory-managed` | Protected managed operational installation. The controller uses a private root, staged releases and a separate selected database generation. |
+| `/home/nigel/vox-observatory` | Protected legacy operational installation with direct application entry points. |
+
+The managed tooling is part of the accepted source baseline. The available
+repository evidence covers isolated installs, migration, activation and
+rollback. This checkout does not establish the active production release,
+current database generation or operational cutover outcome. See the
+[managed deployment acceptance record](acceptance/MANAGED-DEPLOYMENT.md)
+and [project status](PROJECT-STATUS.md).
+
+The web reader and contracts stay outside the managed runtime allowlist.
+Web API, frontend, ingress and deployment are outside the current
+authorisation. [Web platform security](../SECURITY.md#web-platform-boundaries)
+
 ## Managed release workflow
 
 The [deployment plan](DEPLOYMENT-PLAN.md) and
@@ -52,7 +71,10 @@ the cause of an interrupted install.
 | `active.json`, `deployment.lock` | Release/database selection and shared/exclusive coordination. |
 
 The local source must contain a complete commit and the declared
-runtime files. Branch names, tags, abbreviated hashes, missing
+runtime files. Only the collectors, database and renderer modules,
+`runtime_files.py` and `requirements.txt` in the controller's
+[explicit allowlist](../scripts/deployment.py#L37-L42) are staged.
+Branch names, tags, abbreviated hashes, missing
 objects, symlinks in the runtime archive and incompatible virtual
 environments fail staging. Preflight checks Linux x86_64, CPython,
 linked SQLite, Restic's version, owned paths and installation
@@ -75,9 +97,11 @@ installation, stage the new version, then run `deploy.sh` with
 database generation. Schema changes require the separate migration
 workflow. The tools use one nonblocking lock for staged changes,
 migration, activation and rollback. Each managed job holds a shared
-lock through application exit. If a command exits 75, let the holder
-finish and retry. Keep direct users of the database quiescent during
-migration and activation.
+lock through application exit. Manager-side exit 75 with the
+deployment-lock-busy diagnostic indicates a holder is still active.
+Collector and backup skips also use exit 75, so check the diagnostic
+before deciding whether to retry. Keep direct users of the database
+quiescent during migration and activation.
 
 ### Systemd user-unit installation and verification
 
@@ -139,10 +163,6 @@ development environment. Other OS and tool versions are outside
 the verified matrix. Record exact versions and architecture for
 each deployment and evidence run.
 
-Application directory:
-
-    /home/nigel/vox-observatory
-
 ## Python environment
 
 Create an isolated virtual environment:
@@ -163,15 +183,27 @@ a hash-verified artifact manifest remain to be demonstrated.
 
 ## Automated tests
 
-From the checkout, with the existing virtual environment:
+From the checkout, with the existing virtual environment, run the infrastructure suite:
 
     .venv/bin/python -B -m unittest discover -s tests -v
+
+Run the standard-library web query-engine suite against synthetic fixtures:
+
+    PYTHONPATH=web/api/src:. python3 -B -m unittest discover -s web/api/tests -v
 
 Tests use the standard library runner, synthetic inputs and
 temporary state. Place deployment fixtures outside the checkout
 under test. No live service, credentials or repository is required.
 
-## Manual collection
+## Legacy and standalone entry points
+
+Use these direct commands for the historical legacy workflow or disposable
+development tests. The managed controller selects runtime paths through
+`active.json`. Follow the managed workflow above for managed collection and
+the [managed import runbook](RECOVERY.md#managed-import-migration-and-rollback)
+for its database changes.
+
+### Manual collection
 
 Run from the application directory:
 
@@ -182,7 +214,7 @@ backup environment to be loaded first.
 
     .venv/bin/python -m collectors.repository_metrics
 
-## Private runtime paths and migration
+### Private runtime paths and migration
 
 The legacy database default is `database/observatory.sqlite3`.
 Prefer `VOX_OBSERVATORY_DATABASE` with an absolute path in the
@@ -216,7 +248,7 @@ identity, plus repository ID for repository observations. The
 first committed row wins for that identity. Older code must not
 write into the migrated database after a rollback.
 
-## Graphical rendering
+### Graphical rendering
 
     .venv/bin/python -m renderers.dashboard
 
@@ -271,7 +303,9 @@ freshness remains a separate design decision.
   counts. A deleted snapshot can fail a run. A newly added
   snapshot is outside the selected set until the next run.
 - The backup workflow must include only the published Observatory
-  recovery copy and exclude the live database and sidecars.
+  recovery copy and exclude the live database and sidecars. The managed
+  backup job publishes `backups/observatory-backup.db` under the managed
+  root. See [publication and Restic capture](RECOVERY.md#publication-and-restic-capture).
 - The notification engine owns delivery credentials, recipients
   and retries. The checkout has no Gmail or Discord delivery code.
 
@@ -287,8 +321,10 @@ freshness remains a separate design decision.
 - An isolated Restic restore transcript with snapshot and integrity
   evidence and evidence of resumed collection and reporting.
 
-Keep historical changelog verification claims as historical
-records. They do not replace the evidence above.
+Historical verification results remain in the [changelog](../CHANGELOG.md)
+and [deployment engineering report](DEPLOYMENT-ENGINEERING-REPORT.md).
+Current evidence and open checks are indexed in the
+[managed deployment acceptance record](acceptance/MANAGED-DEPLOYMENT.md).
 
 ## Measurement contracts
 

@@ -38,3 +38,45 @@
 - Historical data retention.
 - Multi-server monitoring.
 - Live web dashboard.
+
+## Managed deployment engineering - 2026-12-08 to 2026-12-09
+
+- `324eba5` introduced private managed roots, exact-commit release staging,
+  validated database migration and activation, verification, and compatible
+  rollback. The engineering report records 33 tests on isolated fixtures.
+- `1b9c5c2` added a bounded retry window for repository lock contention.
+  `f0524cb` aligned the generated unit schedule, timeouts and failure
+  notification policy with the operator's requirements. The completion
+  report records 36 passing isolated infrastructure tests for the unit
+  corrections.
+- The maintainer accepted the repository engineering baseline at `5c38122`.
+  Managed import and migration were exercised on synthetic databases,
+  including preserved history, source drift rejection and rollback checks.
+  The active production release, live migration transcript, and operational
+  cutover acceptance record were unavailable for this update. See
+  [managed deployment acceptance evidence](docs/acceptance/MANAGED-DEPLOYMENT.md).
+
+## Web query engine and v1 contract - 2026-12-10
+
+- `5c38122` contains the Phase 01B read-only Python query engine, v1 OpenAPI
+  contract, metric catalogue and synthetic tests. The initial completion
+  report records 21 query-engine tests and 36 infrastructure tests.
+- The independent audit reproduced admission contention, incomplete schema
+  validation, malformed-text handling and retry accounting defects. It also
+  identified an OpenAPI compatibility issue. Phase 01B-R1 corrected all five
+  findings. The corrective report records 32 query-engine tests and 36
+  infrastructure tests. The earlier audit's independent rerun still records
+  the initial 21 and 36 tests.
+- Phase 01B and its corrective work are accepted. The Phase 01B-G gate is
+  complete. The maintainer's Phase 01C-A authorization records Debbie's
+  static source review passing. See [Phase 01B acceptance](docs/acceptance/WEB-PHASE-01B.md)
+  for the distinction between reported runs and independent evidence.
+
+### Current outstanding work
+
+Automated infrastructure and query-engine suites are in place. Operational
+backup capture and bare-metal recovery, graphical report delivery, retention,
+and advanced health analytics remain open. The web workstream has a dependency
+proposal awaiting review. The API, frontend, operational deployment and
+multi-server monitoring remain future phases. See [project status](docs/PROJECT-STATUS.md)
+and the [roadmap](docs/ROADMAP.md).
