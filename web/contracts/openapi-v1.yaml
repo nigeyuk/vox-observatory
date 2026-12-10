@@ -1,0 +1,862 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Vox Observatory query API",
+    "version": "1.0.0",
+    "description": "Phase 01B contract only. Use synthetic data. Undeclared query parameters are invalid. Clients should ignore additive response fields and unrecognized catalogue keys. See the adjacent semantics notes."
+  },
+  "paths": {
+    "/api/v1/hosts": {
+      "get": {
+        "operationId": "listHosts",
+        "description": "List configured observers visible to the caller.",
+        "parameters": [],
+        "security": [{"session": []}],
+        "responses": {
+          "200": {
+            "description": "Query result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {"type": "array", "items": {"$ref": "#/components/schemas/Host"}, "maxItems": 100},
+                    "meta": {"$ref": "#/components/schemas/Meta"}
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}
+          },
+          "401": {
+            "description": "Identity required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "403": {
+            "description": "Capability required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "404": {
+            "description": "Unknown or inaccessible selector",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "422": {
+            "description": "Invalid request or query limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "503": {
+            "description": "Source, capacity, or deadline unavailable",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/hosts/{host}/repositories": {
+      "get": {
+        "operationId": "listRepositories",
+        "description": "List configured repository streams for the authorized observer.",
+        "parameters": [{"name": "host", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Selector"}}],
+        "security": [{"session": []}],
+        "responses": {
+          "200": {
+            "description": "Query result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {"type": "array", "items": {"$ref": "#/components/schemas/Repository"}, "maxItems": 100},
+                    "meta": {"$ref": "#/components/schemas/Meta"}
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}
+          },
+          "401": {
+            "description": "Identity required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "403": {
+            "description": "Capability required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "404": {
+            "description": "Unknown or inaccessible selector",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "422": {
+            "description": "Invalid request or query limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "503": {
+            "description": "Source, capacity, or deadline unavailable",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/hosts/{host}/overview": {
+      "get": {
+        "operationId": "readOverview",
+        "description": "Read latest samples from one source snapshot. Omission uses the configured default.",
+        "parameters": [
+          {"name": "host", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Selector"}},
+          {
+            "name": "repository",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "#/components/schemas/Selector"}
+          }
+        ],
+        "security": [{"session": []}],
+        "responses": {
+          "200": {
+            "description": "Query result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {"data": {"$ref": "#/components/schemas/Overview"}, "meta": {"$ref": "#/components/schemas/Meta"}},
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}
+          },
+          "401": {
+            "description": "Identity required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "403": {
+            "description": "Capability required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "404": {
+            "description": "Unknown or inaccessible selector",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "422": {
+            "description": "Invalid request or query limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "503": {
+            "description": "Source, capacity, or deadline unavailable",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/hosts/{host}/system/series": {
+      "get": {
+        "operationId": "readSystemSeries",
+        "description": "Read system series for a bounded half-open UTC interval. Raw observations and gauges exclude the upper bound. An aggregated network rate may use an observation exactly at the upper bound solely to close a valid interval.",
+        "parameters": [
+          {"name": "host", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Selector"}},
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {"$ref": "#/components/schemas/RequestTimestamp"},
+            "description": "Inclusive UTC-normalized start.",
+            "example": "2026-01-01T00:00:00Z"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {"$ref": "#/components/schemas/RequestTimestamp"},
+            "description": "Exclusive end at or before as_of. Only an aggregated network rate may use an observation exactly here, solely to close a valid interval.",
+            "example": "2026-01-01T00:10:00Z"
+          },
+          {
+            "name": "metrics",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["cpu_cores", "cpu_percent", "disk_percent", "disk_total", "disk_used", "load_1", "load_15", "load_5", "memory_percent", "memory_total", "memory_used", "network_received", "network_received_rate", "network_sent", "network_sent_rate", "swap_total", "swap_used", "uptime_seconds"]
+              },
+              "minItems": 1,
+              "maxItems": 12,
+              "uniqueItems": true
+            },
+            "style": "form",
+            "explode": true,
+            "example": ["network_sent_rate", "network_sent"]
+          },
+          {
+            "name": "resolution",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "enum": ["raw", "auto", "5m", "15m", "1h", "6h", "1d"]},
+            "example": "15m"
+          }
+        ],
+        "security": [{"session": []}],
+        "responses": {
+          "200": {
+            "description": "Query result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {"data": {"$ref": "#/components/schemas/SeriesResult"}, "meta": {"$ref": "#/components/schemas/Meta"}},
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "networkRateUpperBoundary": {
+                    "summary": "A boundary observation closes the rate interval while the counter stays exclusive.",
+                    "value": {
+                      "data": {
+                        "from": "2026-01-01T00:00:00Z",
+                        "to": "2026-01-01T00:10:00Z",
+                        "bucket_seconds": 900,
+                        "series": [
+                          {
+                            "metric": "network_sent_rate",
+                            "points": [{"at": "2026-01-01T00:00:00Z", "value": 3.0, "count": 2, "min": 2.0, "max": 4.0}],
+                            "gaps": []
+                          },
+                          {
+                            "metric": "network_sent",
+                            "points": [
+                              {
+                                "at": "2026-01-01T00:00:00Z",
+                                "value": "9007199254741592",
+                                "count": 2,
+                                "min": "9007199254740992",
+                                "max": "9007199254741592"
+                              }
+                            ],
+                            "gaps": []
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "api_version": "v1",
+                        "request_id": "synthetic-example",
+                        "as_of": "2026-01-01T02:00:00Z",
+                        "source": {"kind": "synthetic_snapshot", "id": "example", "snapshot_at": null}
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}
+          },
+          "401": {
+            "description": "Identity required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "403": {
+            "description": "Capability required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "404": {
+            "description": "Unknown or inaccessible selector",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "422": {
+            "description": "Invalid request or query limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "503": {
+            "description": "Source, capacity, or deadline unavailable",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/hosts/{host}/repositories/{repository}/series": {
+      "get": {
+        "operationId": "readRepositorySeries",
+        "description": "Read one observer's selected repository series.",
+        "parameters": [
+          {"name": "host", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Selector"}},
+          {"name": "repository", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Selector"}},
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {"$ref": "#/components/schemas/RequestTimestamp"},
+            "description": "Inclusive UTC-normalized start."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {"$ref": "#/components/schemas/RequestTimestamp"},
+            "description": "Exclusive end at or before as_of."
+          },
+          {
+            "name": "metrics",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["ambiguous_count", "blob_count", "collection_seconds", "compression_ratio", "compression_saving", "configuration_count", "development_count", "file_count", "logical_bytes", "other_count", "overall_saving", "reduction_factor", "snapshot_count", "stored_bytes", "uncompressed_bytes"]
+              },
+              "minItems": 1,
+              "maxItems": 12,
+              "uniqueItems": true
+            },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "resolution",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "enum": ["raw", "auto", "1h", "6h", "1d"]}
+          }
+        ],
+        "security": [{"session": []}],
+        "responses": {
+          "200": {
+            "description": "Query result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {"data": {"$ref": "#/components/schemas/SeriesResult"}, "meta": {"$ref": "#/components/schemas/Meta"}},
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}
+          },
+          "401": {
+            "description": "Identity required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "403": {
+            "description": "Capability required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "404": {
+            "description": "Unknown or inaccessible selector",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "422": {
+            "description": "Invalid request or query limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "503": {
+            "description": "Source, capacity, or deadline unavailable",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/metrics": {
+      "get": {
+        "operationId": "listMetrics",
+        "description": "List v1 metric definitions.",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["system", "repository"]}
+          }
+        ],
+        "security": [{"session": []}],
+        "responses": {
+          "200": {
+            "description": "Query result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {"type": "array", "items": {"$ref": "#/components/schemas/MetricDefinition"}},
+                    "meta": {"$ref": "#/components/schemas/CatalogueMeta"}
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}
+          },
+          "401": {
+            "description": "Identity required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "403": {
+            "description": "Capability required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "404": {
+            "description": "Unknown or inaccessible selector",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "422": {
+            "description": "Invalid request or query limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "503": {
+            "description": "Source, capacity, or deadline unavailable",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+            "headers": {"Retry-After": {"schema": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "checkLiveness",
+        "description": "Report process liveness without SQLite access.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Probe passed",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Probe"}}}
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "checkReadiness",
+        "description": "Private probe for source accessibility and compatibility.",
+        "security": [{"session": []}],
+        "responses": {
+          "200": {
+            "description": "Probe passed",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Probe"}}}
+          },
+          "401": {
+            "description": "Identity required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "403": {
+            "description": "Capability required",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "503": {
+            "description": "Fixture unavailable or incompatible",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "observatory_session",
+        "description": "Provisional future interface. Phase 01 uses synthetic principals."
+      }
+    },
+    "schemas": {
+      "Selector": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"},
+      "MetricKey": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+      "DecimalInt": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,18})$"},
+      "Timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+      },
+      "RequestTimestamp": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
+      },
+      "Host": {
+        "type": "object",
+        "required": ["id", "label"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Selector"},
+          "label": {"type": "string", "minLength": 1, "maxLength": 255}
+        },
+        "additionalProperties": true
+      },
+      "Repository": {
+        "type": "object",
+        "required": ["id", "label", "identity"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Selector"},
+          "label": {"type": "string", "minLength": 1, "maxLength": 255},
+          "identity": {"type": "string", "enum": ["identified", "legacy_unknown"]}
+        },
+        "additionalProperties": true
+      },
+      "Meta": {
+        "type": "object",
+        "required": ["api_version", "request_id", "as_of", "source"],
+        "properties": {
+          "api_version": {"const": "v1"},
+          "request_id": {"type": "string", "minLength": 1},
+          "as_of": {"$ref": "#/components/schemas/Timestamp"},
+          "source": {
+            "type": "object",
+            "required": ["kind", "id", "snapshot_at"],
+            "properties": {
+              "kind": {"const": "synthetic_snapshot"},
+              "id": {"$ref": "#/components/schemas/Selector"},
+              "snapshot_at": {"anyOf": [{"$ref": "#/components/schemas/Timestamp"}, {"type": "null"}]}
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "CatalogueMeta": {
+        "type": "object",
+        "required": ["api_version", "request_id", "as_of", "source"],
+        "properties": {
+          "api_version": {"const": "v1"},
+          "request_id": {"type": "string", "minLength": 1},
+          "as_of": {"$ref": "#/components/schemas/Timestamp"},
+          "source": {"type": "null"}
+        },
+        "additionalProperties": true
+      },
+      "SystemStream": {
+        "type": "object",
+        "required": ["freshness", "expected_interval_seconds", "stale_after_seconds", "sample"],
+        "properties": {
+          "freshness": {"type": "string", "enum": ["current", "stale", "missing"]},
+          "expected_interval_seconds": {"const": 300},
+          "stale_after_seconds": {"const": 450},
+          "sample": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": ["observed_at", "values"],
+                "properties": {
+                  "observed_at": {"$ref": "#/components/schemas/Timestamp"},
+                  "values": {
+                    "type": "object",
+                    "required": [
+                      "boot_time",
+                      "cpu_cores",
+                      "cpu_percent",
+                      "disk_percent",
+                      "disk_total",
+                      "disk_used",
+                      "load_1",
+                      "load_15",
+                      "load_5",
+                      "memory_percent",
+                      "memory_total",
+                      "memory_used",
+                      "network_received",
+                      "network_received_rate",
+                      "network_sent",
+                      "network_sent_rate",
+                      "swap_total",
+                      "swap_used",
+                      "uptime_seconds"
+                    ],
+                    "properties": {
+                      "boot_time": {"anyOf": [{"$ref": "#/components/schemas/Timestamp"}, {"type": "null"}]},
+                      "cpu_cores": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "cpu_percent": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "disk_percent": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "disk_total": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "disk_used": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "load_1": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "load_15": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "load_5": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "memory_percent": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "memory_total": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "memory_used": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "network_received": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "network_received_rate": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "network_sent": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "network_sent_rate": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "swap_total": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "swap_used": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "uptime_seconds": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]}
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "additionalProperties": true
+              },
+              {"type": "null"}
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "RepositoryStream": {
+        "type": "object",
+        "required": ["freshness", "expected_interval_seconds", "stale_after_seconds", "sample"],
+        "properties": {
+          "freshness": {"type": "string", "enum": ["current", "stale", "missing"]},
+          "expected_interval_seconds": {"const": 3600},
+          "stale_after_seconds": {"const": 5400},
+          "sample": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": ["observed_at", "values"],
+                "properties": {
+                  "observed_at": {"$ref": "#/components/schemas/Timestamp"},
+                  "values": {
+                    "type": "object",
+                    "required": [
+                      "ambiguous_count",
+                      "blob_count",
+                      "collection_seconds",
+                      "compression_ratio",
+                      "compression_saving",
+                      "configuration_count",
+                      "development_count",
+                      "file_count",
+                      "latest_configuration_time",
+                      "latest_development_time",
+                      "logical_bytes",
+                      "other_count",
+                      "overall_saving",
+                      "reduction_factor",
+                      "repository_format",
+                      "snapshot_count",
+                      "stored_bytes",
+                      "uncompressed_bytes"
+                    ],
+                    "properties": {
+                      "ambiguous_count": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "blob_count": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "collection_seconds": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "compression_ratio": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "compression_saving": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "configuration_count": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "development_count": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "file_count": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "latest_configuration_time": {"anyOf": [{"$ref": "#/components/schemas/Timestamp"}, {"type": "null"}]},
+                      "latest_development_time": {"anyOf": [{"$ref": "#/components/schemas/Timestamp"}, {"type": "null"}]},
+                      "logical_bytes": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "other_count": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "overall_saving": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "reduction_factor": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                      "repository_format": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "snapshot_count": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "stored_bytes": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+                      "uncompressed_bytes": {"anyOf": [{"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]}
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "additionalProperties": true
+              },
+              {"type": "null"}
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "Overview": {
+        "type": "object",
+        "required": ["host", "system", "repository"],
+        "properties": {
+          "host": {"$ref": "#/components/schemas/Host"},
+          "system": {"$ref": "#/components/schemas/SystemStream"},
+          "repository": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": ["selector", "stream"],
+                "properties": {
+                  "selector": {"$ref": "#/components/schemas/Repository"},
+                  "stream": {"$ref": "#/components/schemas/RepositoryStream"}
+                },
+                "additionalProperties": true
+              },
+              {"type": "null"}
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "MetricDefinition": {
+        "type": "object",
+        "required": [
+          "key",
+          "scope",
+          "label",
+          "unit",
+          "encoding",
+          "origin",
+          "nullable",
+          "series",
+          "aggregation",
+          "expected_interval_seconds"
+        ],
+        "properties": {
+          "key": {"$ref": "#/components/schemas/MetricKey"},
+          "scope": {"type": "string", "enum": ["system", "repository"]},
+          "label": {"type": "string", "minLength": 1, "maxLength": 255},
+          "unit": {
+            "type": "string",
+            "enum": ["percent", "ratio", "cores", "load", "bytes", "bytes_per_second", "seconds", "count", "utc_timestamp", "version"]
+          },
+          "encoding": {"type": "string", "enum": ["number", "decimal_integer", "utc_timestamp"]},
+          "origin": {"type": "string", "enum": ["observed", "calculated"]},
+          "nullable": {"type": "boolean"},
+          "series": {"type": "boolean"},
+          "aggregation": {"anyOf": [{"type": "string", "enum": ["mean", "last", "elapsed_weighted_mean"]}, {"type": "null"}]},
+          "expected_interval_seconds": {"enum": [300, 3600]}
+        },
+        "additionalProperties": true
+      },
+      "Point": {
+        "type": "object",
+        "required": ["at", "value", "count", "min", "max"],
+        "properties": {
+          "at": {"$ref": "#/components/schemas/Timestamp"},
+          "value": {
+            "anyOf": [
+              {"type": "number"},
+              {"$ref": "#/components/schemas/DecimalInt"},
+              {"$ref": "#/components/schemas/Timestamp"},
+              {"type": "null"}
+            ]
+          },
+          "count": {"type": "integer", "minimum": 0, "maximum": 30000},
+          "min": {"anyOf": [{"type": "number"}, {"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]},
+          "max": {"anyOf": [{"type": "number"}, {"$ref": "#/components/schemas/DecimalInt"}, {"type": "null"}]}
+        },
+        "additionalProperties": true
+      },
+      "Gap": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {"from": {"$ref": "#/components/schemas/Timestamp"}, "to": {"$ref": "#/components/schemas/Timestamp"}},
+        "additionalProperties": true
+      },
+      "SeriesResult": {
+        "type": "object",
+        "required": ["from", "to", "bucket_seconds", "series"],
+        "properties": {
+          "from": {"$ref": "#/components/schemas/Timestamp"},
+          "to": {"$ref": "#/components/schemas/Timestamp"},
+          "bucket_seconds": {"enum": [null, 300, 900, 3600, 21600, 86400]},
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["metric", "points", "gaps"],
+              "properties": {
+                "metric": {"$ref": "#/components/schemas/MetricKey"},
+                "points": {"type": "array", "items": {"$ref": "#/components/schemas/Point"}, "maxItems": 1000},
+                "gaps": {"type": "array", "items": {"$ref": "#/components/schemas/Gap"}, "maxItems": 1000}
+              },
+              "additionalProperties": true
+            },
+            "minItems": 1,
+            "maxItems": 12
+          }
+        },
+        "additionalProperties": true
+      },
+      "Probe": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {"status": {"const": "ok"}},
+        "additionalProperties": true
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["type", "title", "status", "code", "request_id"],
+        "properties": {
+          "type": {"const": "about:blank"},
+          "title": {"type": "string", "minLength": 1},
+          "status": {"type": "integer"},
+          "code": {
+            "type": "string",
+            "enum": ["unauthenticated", "forbidden", "not_found", "method_not_allowed", "invalid_request", "query_limit", "rate_limited", "source_unavailable", "query_timeout", "internal_error"]
+          },
+          "request_id": {"type": "string", "minLength": 1},
+          "invalid_params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "reason"],
+              "properties": {"name": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}},
+              "additionalProperties": true
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}
