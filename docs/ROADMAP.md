@@ -22,8 +22,9 @@ operational evidence remain open.
 ### Module 01 - Metrics and Persistence
 
 Status: Collectors, SQLite history and managed deployment tooling are in the
-accepted engineering baseline. Operational migration and recovery records
-require separate evidence. [Managed deployment acceptance](acceptance/MANAGED-DEPLOYMENT.md)
+accepted engineering baseline. The maintainer confirmed the historical
+managed deployment, migration and recovery verification.
+[Managed deployment acceptance](acceptance/MANAGED-DEPLOYMENT.md)
 
 - System metrics collector.
 - Repository metrics collector.
@@ -82,10 +83,11 @@ Status: Proposed
 
 ### Remaining infrastructure work
 
-Infrastructure work still includes evidence for effective collector units,
-external repository locking and notification delivery, retained Restic
-recovery copies, and a bare-metal recovery rehearsal. Report delivery,
-retention and advanced health analytics remain separate decisions.
+Current operational checks include effective collector schedules, recent
+execution outcomes and recovery-copy freshness. External repository locking,
+notification delivery, retained Restic capture and full bare-metal recovery
+have separate evidence requirements. Report delivery, retention and advanced
+health analytics remain separate decisions.
 [Infrastructure evidence](acceptance/MANAGED-DEPLOYMENT.md)
 
 ## Web platform workstream
@@ -97,8 +99,9 @@ retention and advanced health analytics remain separate decisions.
 | 01B | Independent read-only query engine | Accepted. [Record](acceptance/WEB-PHASE-01B.md) |
 | 01B-R1 | Correct the independent reader audit findings | Accepted in the Phase 01B baseline. [Record](acceptance/WEB-PHASE-01B.md#finding-dispositions) |
 | 01B-G | Independent source review and acceptance gate | Completed. The maintainer recorded Debbie's static review passing. [Record](acceptance/WEB-PHASE-01B.md#acceptance-and-evidence) |
-| 01C-A | Dependency investigation and API planning | Proposal delivered. Dependency and artifact approval, installation and compatibility testing are pending. [Proposal](https://chatgpt.com/space/page_564700eb9c7081918a33a44094bd1a40) |
-| 01C-B | FastAPI adapter implementation | Planned. Separate authorisation pending. |
+| 01C-A | Dependency investigation and API planning | Proposal delivered. The dependency closure and architectural refinements are accepted in principle. [Proposal](https://chatgpt.com/space/page_564700eb9c7081918a33a44094bd1a40) |
+| 01C-A1 | Candidate locks and acquisition procedure | Current gate. Three candidate locks committed in `ca102e0`. Independent review and approved audit and attestation tooling are required before acquisition. Offline installation and compatibility testing require separate approval. [Acquisition gate](WEB-PHASE-01C-A1-ACQUISITION-GATE-REPORT.md) |
+| 01C-B | FastAPI adapter implementation | Planned. Unauthorized. |
 | 01C-C | Security and regression testing | Planned. Verify authorization, response boundaries, concurrency and contract parity. |
 | 01C-G | API acceptance | Pending independent review and maintainer approval. |
 | 01D | Frontend foundation | Planned. React, TypeScript and Vite. |
@@ -108,5 +111,5 @@ retention and advanced health analytics remain separate decisions.
 | 03 | Additional telemetry | Proposed. Collector outcomes, backup and restore evidence and service checks. |
 | 04 | Multi-server monitoring | Proposed. Stable identities, authenticated ingestion and fleet retention. |
 
-MAINT-01 synchronizes the repository records. It does not advance the web
-workstream beyond the Phase 01C-A review gate.
+MAINT-01 is closed. MAINT-02 synchronizes repository documentation and
+governance. The web workstream remains at the Phase 01C-A1 acquisition gate.

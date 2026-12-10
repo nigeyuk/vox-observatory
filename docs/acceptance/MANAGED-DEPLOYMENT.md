@@ -28,28 +28,36 @@ the infrastructure source and evidence separately from web acceptance.
 | Item | Evidence and disposition |
 |---|---|
 | Managed install, staging, activation and rollback | Historical engineering report records 33 passing tests, including seven deployment tests. Coverage includes installation permissions, archive selection, integrity, fresh activation and same-schema rollback. [Engineering report](../DEPLOYMENT-ENGINEERING-REPORT.md#verification-evidence) |
-| Managed import and migration | The reported isolated tests cover retained backup, preserved history, validation failure, source drift and rollback. Live migration date, source and target verification, and cutover transcript are unavailable. Source-level acceptance does not establish that a specific production migration ran. |
+| Managed import and migration | The reported isolated tests cover retained backup, preserved history, validation failure, source drift and rollback. The maintainer's subsequent confirmation is recorded below. |
 | Lock handling and systemd unit corrections | The completion report records 36 passing isolated tests after restoring the system timer's 30-second offset, preserving repository minute 20, raising the repository timeout to 960 seconds, and restoring the failure hook. These are reported tests against generated files. [Completion report](https://chatgpt.com/space/page_ddcc4d2f86ac8191a9a104e5a816e29a) |
 | Native unit and external integration checks | The earlier engineering report records a sandbox-blocked native unit verification. Effective live unit content, Bash and systemd environment equivalence, repository lock participants and notification delivery need sanitized operational evidence. |
-| Recovery-copy verification | Earlier reports record successful isolated verification of standalone SQLite copies, including committed WAL data. A retained Restic snapshot and a completed operational or bare-metal restore have not been established by the reviewed evidence. [Recovery evidence](../RECOVERY.md#available-recovery-evidence) |
+| Recovery-copy verification | Earlier reports record successful isolated verification of standalone SQLite copies, including committed WAL data. The maintainer's subsequent confirmation is recorded below. [Historical recovery evidence](../RECOVERY.md#available-recovery-evidence) |
 
-The maintainer cites Debbie's independent repository audit in the MAINT-01
-authorization. The original audit and a separate managed operational acceptance
-sign-off are unavailable in the reviewed evidence. MAINT-01 includes a static
-comparison of tracked documentation, scripts and templates. It does not inspect
-installed services, backup systems, credentials or operational data.
+The maintainer cited Debbie's independent repository audit in the MAINT-01
+authorization. The original audit was unavailable in the documentation review.
+MAINT-01 covered tracked documentation, scripts and templates. Nigel later
+confirmed MAINT-01 closed.
+[Closure record](../WEB-PHASE-01C-A1-ACQUISITION-GATE-REPORT.md)
+
+## Maintainer-confirmed historical operations
+
+For MAINT-02, the maintainer confirmed the historical managed deployment,
+database migration and recovery verification. This record attributes those
+milestones to the maintainer. The original isolated test results remain
+recorded above. A sanitized operational transcript and identifiers can be
+retained here when available.
 
 ## Approval, residual risks and outstanding work
 
-**Maintainer status:** Engineering baseline accepted. The production release,
-active generation, live migration and operational acceptance remain
-unverified here. The protected managed and legacy roots are documented in
-[Deployment](../DEPLOYMENT.md#installation-and-evidence-status).
+**Current operational health:** Unknown in this documentation review.
+Current health evidence would identify the active release and database
+generation, recent collector outcomes and backup freshness.
+[Protected installation locations](../DEPLOYMENT.md#installation-and-evidence-status)
 
 The deployment lock covers managed commands. Direct writers and readers
 require maintainer quiescence for migration and recovery. Deployment
 verification checks artifact integrity, schema and observation freshness.
 External backup capture, notification delivery, host reconstruction and
-power-loss durability require their own evidence. Obtain the sanitized
-release and migration record, verify external integrations and retain a
-bare-metal rehearsal transcript. [Recovery runbook](../RECOVERY.md)
+power-loss durability require their own evidence. Retain any future
+bare-metal rehearsal transcript with the release, snapshot and observed
+recovery results. [Recovery runbook](../RECOVERY.md)

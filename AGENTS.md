@@ -94,7 +94,8 @@ Agents must never:
 - Modify backup or notification infrastructure.
 - Start, stop, restart or reconfigure infrastructure services.
 - Access credentials or private keys.
-- Request elevated permissions or bypass sandbox restrictions.
+- Bypass sandbox restrictions or request elevation outside the Git exception
+  below.
 - Deploy application updates.
 - Commit or push changes without explicit maintainer approval.
 
@@ -107,11 +108,22 @@ All operational migrations, installations, deployments and rollbacks must be per
 
 A successful regression test suite does not constitute operational deployment approval.
 
+### Command-specific Git approval
+
+Only when the maintainer explicitly authorizes the Git operation may an agent
+request command-specific sandbox approval for `git add`, `git commit` or
+`git push` in `/home/nigel/projects/vox-observatory`. If the sandbox blocks
+a write to repository metadata, request approval for that exact command
+with `require_escalated`. Pushes are limited to the approved
+`nigeyuk/vox-observatory` repository on GitHub. Scope staging and commits
+to the authorized files. Force pushes and remote changes are prohibited
+under this exception.
+
 Required execution policy:
 
 - Sandbox: workspace-write
-- Approval policy: never
-- Network access: disabled
+- Approval policy: never, except for the command-specific Git approval above
+- Network access: disabled, except for the approved Git push above
 - Additional writable roots: none
 
 Any suspected violation must result in an immediate halt and a report to the maintainer.

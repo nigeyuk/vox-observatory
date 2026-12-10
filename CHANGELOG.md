@@ -72,11 +72,25 @@
   static source review passing. See [Phase 01B acceptance](docs/acceptance/WEB-PHASE-01B.md)
   for the distinction between reported runs and independent evidence.
 
+## Phase 01C-A1 and repository maintenance
+
+- The maintainer confirmed historical managed deployment, database migration
+  and recovery verification. The acceptance record distinguishes those
+  milestones from current operational health and the original isolated tests.
+  [Managed deployment acceptance](docs/acceptance/MANAGED-DEPLOYMENT.md)
+- Nigel confirmed MAINT-01 closed. MAINT-02 updates the README, status and
+  acceptance records, and documents the command-specific approval exception
+  for maintainer-authorized Git staging, commits and pushes.
+- Commit `ca102e0` added the Phase 01C-A1 candidate bootstrap, runtime and
+  development locks. The dependency closure and lockfile structure are
+  accepted in principle. The exact candidate locks and artifact provenance
+  remain subject to review, with separate acquisition and offline
+  installation approvals. Phase 01C-B remains unauthorized.
+  [Acquisition gate report](docs/WEB-PHASE-01C-A1-ACQUISITION-GATE-REPORT.md)
+
 ### Current outstanding work
 
-Automated infrastructure and query-engine suites are in place. Operational
-backup capture and bare-metal recovery, graphical report delivery, retention,
-and advanced health analytics remain open. The web workstream has a dependency
-proposal awaiting review. The API, frontend, operational deployment and
-multi-server monitoring remain future phases. See [project status](docs/PROJECT-STATUS.md)
+Graphical report delivery, retention and advanced health analytics remain
+open. The API, frontend, operational web deployment and multi-server
+monitoring remain future phases. See [project status](docs/PROJECT-STATUS.md)
 and the [roadmap](docs/ROADMAP.md).
